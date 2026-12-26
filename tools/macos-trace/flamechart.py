@@ -37,12 +37,18 @@ def main():
     trace = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else trace + ".html"
     events = load(trace)
-    frames = {}
+    # Frame numbers restart with every stream, so a frame's spans are matched by number and by time.
+    by_number = {}
     for e in events:
         if e["args"]["frame"] >= 0:
-            frames.setdefault(e["args"]["frame"], []).append(e)
-    roots = {n: next(e for e in ev if e["name"] == "frame") for n, ev in frames.items()
-             if any(e["name"] == "frame" for e in ev)}
+            by_number.setdefault(e["args"]["frame"], []).append(e)
+    frames, roots = {}, {}
+    for e in events:
+        if e["name"] == "frame":
+            key = len(roots)
+            roots[key] = e
+            frames[key] = [x for x in by_number[e["args"]["frame"]]
+                           if e["ts"] - 1 <= x["ts"] and x["ts"] + x["dur"] <= e["ts"] + e["dur"] + 1]
     if not roots:
         sys.exit("no complete frames in trace")
 
@@ -78,7 +84,7 @@ def main():
             "Not visible from the host: the game's own render before the compositor, network transit, "
             "and client decode and display.</p>"]
     for title, number in picks:
-        body.append(f"<h2>{title} (#{number}, {roots[number]['dur'] / 1000:.2f} ms)</h2>{flame(number)}")
+        body.append(f"<h2>{title} (#{roots[number]['args']['frame']}, {roots[number]['dur'] / 1000:.2f} ms)</h2>{flame(number)}")
     body.append("<h2>All frames, milliseconds</h2><table><tr><th>stage</th><th>p50</th><th>p95</th>"
                 "<th>p99</th><th>max</th><th>n</th></tr>")
     for name, p50, p95, p99, worst, n in rows:
