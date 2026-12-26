@@ -108,6 +108,9 @@ namespace {
 
       set_property(kVTCompressionPropertyKey_RealTime, config::video.vt.vt_realtime ? kCFBooleanTrue : kCFBooleanFalse, "RealTime"sv);
       set_property(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse, "AllowFrameReordering"sv);
+      if (const char *power = std::getenv("LUMAX_VT_POWER"); power && *power == '0') {
+        set_property(kVTCompressionPropertyKey_MaximizePowerEfficiency, kCFBooleanFalse, "MaximizePowerEfficiency"sv);
+      }
       // Opt-in for now, so speed against picture quality can be compared without rebuilding.
       if (const char *speed = std::getenv("LUMAX_VT_SPEED"); speed && *speed == '1') {
         set_property(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, kCFBooleanTrue, "PrioritizeEncodingSpeedOverQuality"sv);
@@ -670,8 +673,14 @@ namespace platf::vt {
     return ok;
   }
 
+  /// Integer tuning switch from the environment, so settings can be compared without rebuilding.
+  static int tuning(const char *name, int fallback) {
+    const char *value = std::getenv(name);
+    return value && *value ? std::atoi(value) : fallback;
+  }
+
   bool try_low_latency(CMVideoCodecType codec, bool arm64) {
-    return codec == kCMVideoCodecType_H264 && !arm64;
+    return tuning("LUMAX_VT_LOWLAT", codec == kCMVideoCodecType_H264 && !arm64) != 0;
   }
 
   rate_control_t rate_control(CMVideoCodecType codec, bool arm64, bool low_latency, int width, int height, int framerate, int bitrate_kbps) {
@@ -679,7 +688,7 @@ namespace platf::vt {
     // The standard encoder overlaps consecutive frames: at 3840x2160 on an M3 Pro, two in flight
     // sustain about 95 fps where one at a time sustains about 73, and while the rest of the system is
     // busy compositing and capturing, one at a time falls short of 60. A deeper queue only adds latency.
-    constexpr int standard_frames_in_flight = 2;
+    const int standard_frames_in_flight = std::clamp(tuning("LUMAX_VT_INFLIGHT", 2), 1, 6);
     if (low_latency) {
       // The low-latency encoder works on one frame at a time, so a second frame would only wait.
       return {framerate, expected_frame_rate(codec, width, height, framerate), bits_per_second, 0, 1};
@@ -690,7 +699,7 @@ namespace platf::vt {
       return {framerate, expected_frame_rate(codec, width, height, framerate), bits_per_second, bits_per_second / 8, standard_frames_in_flight};
     }
 
-    constexpr int session_rate_multiplier = 2;
+    const int session_rate_multiplier = std::clamp(tuning("LUMAX_VT_RATEMULT", 2), 1, 8);
     const int session_rate = framerate * session_rate_multiplier;
     const std::int64_t session_bits_per_second = bits_per_second * session_rate_multiplier;
     return {session_rate, expected_frame_rate(codec, width, height, session_rate), session_bits_per_second, session_bits_per_second * 3 / 2 / 8, standard_frames_in_flight};
