@@ -1,0 +1,120 @@
+diff --git a/src/platform/macos/macos_backend.cpp b/src/platform/macos/macos_backend.cpp
+index f1eb228..0644f20 100644
+--- a/src/platform/macos/macos_backend.cpp
++++ b/src/platform/macos/macos_backend.cpp
+@@ -9,6 +9,9 @@
+ #include <chrono>
+ #include <cmath>
+ #include <cstdint>
++#include <cstdlib>
++#include <fstream>
++#include <string>
+ #include <memory>
+ #include <mutex>
+ #include <optional>
+@@ -493,7 +496,7 @@ namespace lvh::detail {
+     class MacosInputState {
+     public:
+       MacosInputState():
+-          source {CGEventSourceCreate(kCGEventSourceStateHIDSystemState)},
++          source {CGEventSourceCreate(kCGEventSourceStateCombinedSessionState)},
+           keyboard_source {CGEventSourceCreate(kCGEventSourceStatePrivate)},
+           scroll_lines_per_detent_value {read_scroll_lines_per_detent(scrollwheel_scaling)} {
+         // Each move warps the cursor. The default 250ms suppression then drops the
+@@ -562,6 +565,57 @@ namespace lvh::detail {
+       return keyboard_event;
+     }
+ 
++    /**
++     * @brief How mouse events are delivered, switchable while running.
++     *
++     * Read once a second from ~/.config/lumax/input-mode. The hardware-level tap is deliberately
++     * not offered: from a background login session it reaches whoever holds the console.
++     * "session" (default) posts at the session tap, "pid" posts to the application under the
++     * pointer, "legacy" uses CGPostMouseEvent.
++     */
++    inline std::string mouse_delivery_mode() {
++      static std::mutex mutex;
++      static std::string mode {"session"};
++      static std::chrono::steady_clock::time_point checked {};
++      std::lock_guard lock {mutex};
++      const auto now = std::chrono::steady_clock::now();
++      if (now - checked > std::chrono::seconds {1}) {
++        checked = now;
++        std::string value;
++        if (const char *home = std::getenv("HOME")) {
++          std::ifstream file {std::string {home} + "/.config/lumax/input-mode"};
++          file >> value;
++        }
++        mode = value.empty() ? "session" : value;
++      }
++      return mode;
++    }
++
++    /// Process owning the topmost ordinary window under a point, or 0.
++    inline pid_t window_owner_at(CGPoint point) {
++      const auto windows = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID);
++      if (!windows) {
++        return 0;
++      }
++      pid_t owner = 0;
++      for (CFIndex i = 0; i < CFArrayGetCount(windows) && owner == 0; ++i) {
++        const auto info = static_cast<CFDictionaryRef>(CFArrayGetValueAtIndex(windows, i));
++        int layer = 1;
++        const auto layer_ref = static_cast<CFNumberRef>(CFDictionaryGetValue(info, kCGWindowLayer));
++        const auto bounds_ref = static_cast<CFDictionaryRef>(CFDictionaryGetValue(info, kCGWindowBounds));
++        const auto pid_ref = static_cast<CFNumberRef>(CFDictionaryGetValue(info, kCGWindowOwnerPID));
++        CGRect bounds {};
++        if (layer_ref) {
++          CFNumberGetValue(layer_ref, kCFNumberIntType, &layer);
++        }
++        if (layer == 0 && bounds_ref && pid_ref && CGRectMakeWithDictionaryRepresentation(bounds_ref, &bounds) && CGRectContainsPoint(bounds, point)) {
++          CFNumberGetValue(pid_ref, kCFNumberIntType, &owner);
++        }
++      }
++      CFRelease(windows);
++      return owner;
++    }
++
+     /**
+      * @brief Backend keyboard backed by CoreGraphics keyboard events.
+      */
+@@ -826,7 +880,28 @@ namespace lvh::detail {
+           CGEventSetFlags(event, state_->keyboard_flags);
+         }
+ 
+-        CGEventPost(kCGHIDEventTap, event);
++        const auto mode = mouse_delivery_mode();
++        if (mode == "legacy") {
++          // Deprecated, but it travels the session's own WindowServer connection.
++          static bool left = false;
++          static bool right = false;
++          static bool middle = false;
++          if (type == kCGEventLeftMouseDown || type == kCGEventLeftMouseUp) {
++            left = type == kCGEventLeftMouseDown;
++          } else if (type == kCGEventRightMouseDown || type == kCGEventRightMouseUp) {
++            right = type == kCGEventRightMouseDown;
++          } else if (type == kCGEventOtherMouseDown || type == kCGEventOtherMouseUp) {
++            middle = type == kCGEventOtherMouseDown;
++          }
++#pragma clang diagnostic push
++#pragma clang diagnostic ignored "-Wdeprecated-declarations"
++          CGPostMouseEvent(location, true, 3, left, right, middle);
++#pragma clang diagnostic pop
++        } else if (const pid_t owner = mode == "pid" ? window_owner_at(location) : 0; owner != 0) {
++          CGEventPostToPid(owner, event);
++        } else {
++          CGEventPost(kCGSessionEventTap, event);
++        }
+         CFRelease(event);
+         CGWarpMouseCursorPosition(location);
+         return OperationStatus::success();
+@@ -887,7 +962,7 @@ namespace lvh::detail {
+         }
+ 
+         CGEventSetIntegerValueField(event, kCGScrollWheelEventIsContinuous, 1);
+-        CGEventPost(kCGHIDEventTap, event);
++        CGEventPost(kCGSessionEventTap, event);
+         CFRelease(event);
+         return OperationStatus::success();
+       }

@@ -77,6 +77,7 @@ CPMDeclarePackage(libvirtualhid
         NAME libvirtualhid
         GIT_REPOSITORY https://github.com/LizardByte/libvirtualhid.git
         GIT_TAG ${LIBVIRTUALHID_COMMIT}
+        PATCHES "${CMAKE_SOURCE_DIR}/patches/libvirtualhid-background-session.patch"
         # Windows compiles a source file from this submodule.
         GIT_SUBMODULES third-party/lizardbyte-common
         GIT_SUBMODULES_RECURSE FALSE
