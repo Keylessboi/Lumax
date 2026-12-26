@@ -1,18 +1,19 @@
 diff --git a/src/platform/macos/macos_backend.cpp b/src/platform/macos/macos_backend.cpp
-index f1eb228..0644f20 100644
+index f1eb228..bd0036c 100644
 --- a/src/platform/macos/macos_backend.cpp
 +++ b/src/platform/macos/macos_backend.cpp
-@@ -9,6 +9,9 @@
+@@ -9,6 +9,10 @@
  #include <chrono>
  #include <cmath>
  #include <cstdint>
 +#include <cstdlib>
++#include <dlfcn.h>
 +#include <fstream>
 +#include <string>
  #include <memory>
  #include <mutex>
  #include <optional>
-@@ -493,7 +496,7 @@ namespace lvh::detail {
+@@ -493,7 +497,7 @@ namespace lvh::detail {
      class MacosInputState {
      public:
        MacosInputState():
@@ -21,7 +22,7 @@ index f1eb228..0644f20 100644
            keyboard_source {CGEventSourceCreate(kCGEventSourceStatePrivate)},
            scroll_lines_per_detent_value {read_scroll_lines_per_detent(scrollwheel_scaling)} {
          // Each move warps the cursor. The default 250ms suppression then drops the
-@@ -562,6 +565,57 @@ namespace lvh::detail {
+@@ -562,6 +566,57 @@ namespace lvh::detail {
        return keyboard_event;
      }
  
@@ -79,7 +80,7 @@ index f1eb228..0644f20 100644
      /**
       * @brief Backend keyboard backed by CoreGraphics keyboard events.
       */
-@@ -826,7 +880,28 @@ namespace lvh::detail {
+@@ -826,7 +881,29 @@ namespace lvh::detail {
            CGEventSetFlags(event, state_->keyboard_flags);
          }
  
@@ -97,10 +98,11 @@ index f1eb228..0644f20 100644
 +          } else if (type == kCGEventOtherMouseDown || type == kCGEventOtherMouseUp) {
 +            middle = type == kCGEventOtherMouseDown;
 +          }
-+#pragma clang diagnostic push
-+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-+          CGPostMouseEvent(location, true, 3, left, right, middle);
-+#pragma clang diagnostic pop
++          // Looked up at run time: current SDKs no longer let new code link it directly.
++          using post_fn = CGError (*)(CGPoint, boolean_t, std::uint32_t, boolean_t, ...);
++          if (const auto post = reinterpret_cast<post_fn>(dlsym(RTLD_DEFAULT, "CGPostMouseEvent"))) {
++            post(location, true, 3, left, right, middle);
++          }
 +        } else if (const pid_t owner = mode == "pid" ? window_owner_at(location) : 0; owner != 0) {
 +          CGEventPostToPid(owner, event);
 +        } else {
@@ -109,7 +111,7 @@ index f1eb228..0644f20 100644
          CFRelease(event);
          CGWarpMouseCursorPosition(location);
          return OperationStatus::success();
-@@ -887,7 +962,7 @@ namespace lvh::detail {
+@@ -887,7 +964,7 @@ namespace lvh::detail {
          }
  
          CGEventSetIntegerValueField(event, kCGScrollWheelEventIsContinuous, 1);
