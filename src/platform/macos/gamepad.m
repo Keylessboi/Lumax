@@ -3,6 +3,7 @@
  * @brief Virtual gamepad implementation for macOS.
  * @details Emulates gamepad input via keyboard and mouse events.
  */
+#include "console_session.h"
 #import "gamepad.h"
 
 // Gamepad button bit flags (matching Moonlight/Sunshine protocol)
@@ -97,7 +98,7 @@
   if (!keyDown) {
     return;
   }
-  CGEventPost(kCGHIDEventTap, keyDown);
+  CGEventPost(lumax_event_tap(), keyDown);
   CFRelease(keyDown);
 }
 
@@ -110,7 +111,7 @@
   if (!keyUp) {
     return;
   }
-  CGEventPost(kCGHIDEventTap, keyUp);
+  CGEventPost(lumax_event_tap(), keyUp);
   CFRelease(keyUp);
 }
 
@@ -153,7 +154,7 @@
   CGEventSetIntegerValueField(moveEvent, kCGMouseEventDeltaX, (int) (deltaX * self.mouseSensitivity));
   CGEventSetIntegerValueField(moveEvent, kCGMouseEventDeltaY, (int) (deltaY * self.mouseSensitivity));
 
-  CGEventPost(kCGHIDEventTap, moveEvent);
+  CGEventPost(lumax_event_tap(), moveEvent);
   CFRelease(moveEvent);
 }
 
@@ -191,7 +192,7 @@
     return;
   }
 
-  CGEventPost(kCGHIDEventTap, clickEvent);
+  CGEventPost(lumax_event_tap(), clickEvent);
   CFRelease(clickEvent);
 }
 

@@ -2,6 +2,9 @@
  * @file src/input.cpp
  * @brief Definitions for gamepad, keyboard, and mouse input handling.
  */
+#ifdef __APPLE__
+  #include "platform/macos/console_session.h"
+#endif
 #include <cstdint>
 extern "C" {
 #include <moonlight-common-c/src/Input.h>
@@ -32,6 +35,7 @@ extern "C" {
 // local includes
 #include "apple_pencil_side_buttons.h"
 #include "config.h"
+#include "frame_trace.h"
 #include "globals.h"
 #include "input.h"
 #include "logging.h"
@@ -1665,7 +1669,7 @@ namespace input {
   void post_native_touch_mouse(CGEventType type, CGPoint position, CGMouseButton button = kCGMouseButtonLeft, int click_count = 1) {
     if (auto event = CGEventCreateMouseEvent(nullptr, type, position, button)) {
       CGEventSetIntegerValueField(event, kCGMouseEventClickState, click_count);
-      CGEventPost(kCGHIDEventTap, event);
+      CGEventPost(lumax_event_tap(), event);
       CFRelease(event);
       if (type == kCGEventLeftMouseDown || type == kCGEventLeftMouseDragged || type == kCGEventMouseMoved) {
         CGWarpMouseCursorPosition(position);
@@ -2949,9 +2953,11 @@ namespace input {
     // Bound each turn so other task-pool work can run during sustained input.
     constexpr std::size_t packets_per_task = 32;
     for (std::size_t processed = 0; processed < packets_per_task; ++processed) {
+      const auto trace_begin = std::chrono::steady_clock::now();
       if (!passthrough_next_message(input)) {
         return;
       }
+      frametrace::span("input inject", frametrace::input_row, trace_begin, std::chrono::steady_clock::now());
     }
 
     // Keep ownership until the next task is queued. New packets arriving meanwhile

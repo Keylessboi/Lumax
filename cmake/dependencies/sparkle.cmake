@@ -34,6 +34,6 @@ if(sparkle_ADDED)
         CACHE STRING "Sparkle EdDSA public key written into the bundle Info.plist")
 
     # Where the app reads its update feed. A fixed asset name keeps the URL stable across releases.
-    set(SPARKLE_FEED_URL "https://github.com/saxlamen/Lumax/releases/latest/download/appcast.xml"
+    set(SPARKLE_FEED_URL "https://github.com/Keylessboi/Lumax/releases/latest/download/appcast.xml"
         CACHE STRING "Sparkle appcast URL written into the bundle Info.plist")
 endif()

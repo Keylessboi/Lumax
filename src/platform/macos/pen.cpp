@@ -2,6 +2,7 @@
  * @file src/platform/macos/pen.cpp
  * @brief Native Quartz pen pressure, tilt, eraser, proximity, and independent barrel roll.
  */
+#include "console_session.h"
 #include "pen.h"
 
 #include <algorithm>
@@ -469,7 +470,7 @@ namespace platf::macos {
     if (!event) {
       return false;
     }
-    CGEventPost(kCGHIDEventTap, event.get());
+    CGEventPost(lumax_event_tap(), event.get());
     return true;
   }
 
@@ -645,7 +646,7 @@ namespace platf::macos {
   pen_device_t::pen_device_t(event_sink_t sink):
       state_ {std::make_unique<state_t>()} {
     state_->sink = sink ? std::move(sink) : event_sink_t {[](CGEventRef event) {
-      CGEventPost(kCGHIDEventTap, event);
+      CGEventPost(lumax_event_tap(), event);
     }};
   }
 

@@ -32,6 +32,7 @@
 #include "config.h"
 #include "display_device.h"
 #include "file_transfer.h"
+#include "frame_trace.h"
 #include "globals.h"
 #include "input.h"
 #include "logging.h"
@@ -2314,6 +2315,9 @@ namespace stream {
         frame_header.lastPayloadLen = session->config.packetsize - sizeof(NV_VIDEO_PACKET);
       }
 
+      const auto trace_captured = packet->frame_timestamp;
+      const auto trace_fanout = std::chrono::steady_clock::now();
+
       if (packet->frame_timestamp) {
         auto duration_to_latency = [](const std::chrono::steady_clock::duration &duration) {
           const auto duration_us = std::chrono::duration_cast<std::chrono::microseconds>(duration).count();
@@ -2434,7 +2438,9 @@ namespace stream {
 
           frame_fec_latency_logger.first_point_now();
           // If video encryption is enabled, we allocate space for the encryption header before each shard
+          const auto trace_fec = std::chrono::steady_clock::now();
           auto shards = fec::encode(current_payload, blocksize, fecPercentage, session->config.minRequiredFecPackets, session->video.cipher ? sizeof(video_packet_enc_prefix_t) : 0);
+          frametrace::span("FEC", frametrace::frame_row(packet->frame_index()), trace_fec, std::chrono::steady_clock::now(), packet->frame_index());
           frame_fec_latency_logger.second_point_now_and_log();
 
           auto peer_address = session->video.peer.address();
@@ -2522,6 +2528,7 @@ namespace stream {
               batch_info.block_count = current_batch_size;
 
               frame_send_batch_latency_logger.first_point_now();
+              const auto trace_batch = std::chrono::steady_clock::now();
               if (session->video.direct_usb) {
                 std::vector<char> batch;
                 batch.reserve(current_batch_size * (shards.blocksize + shards.prefixsize + 2));
@@ -2555,6 +2562,7 @@ namespace stream {
                 }
               }
               frame_send_batch_latency_logger.second_point_now_and_log();
+              frametrace::span("send batch", frametrace::frame_row(packet->frame_index()), trace_batch, std::chrono::steady_clock::now(), packet->frame_index());
 
               ratecontrol_group_packets_sent += current_batch_size;
               ratecontrol_frame_packets_sent += current_batch_size;
@@ -2568,6 +2576,9 @@ namespace stream {
                                            ratecontrol_frame_packets_sent / ratecontrol_packets_in_1ms;
 
           frame_network_latency_logger.second_point_now_and_log();
+          if (trace_captured) {
+            frametrace::frame_sent(packet->frame_index(), *trace_captured, trace_fanout, std::chrono::steady_clock::now());
+          }
 
           BOOST_LOG(verbose) << "Sent Frame seq ["sv << packet->frame_index() << "] pts ["sv << timestamp
                              << "] shards ["sv << shards.size() << "/"sv << shards.percentage << "%]"sv

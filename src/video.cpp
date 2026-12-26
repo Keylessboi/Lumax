@@ -29,6 +29,7 @@ extern "C" {
 #include "cbs.h"
 #include "config.h"
 #include "display_device.h"
+#include "frame_trace.h"
 #include "globals.h"
 #include "input.h"
 #include "logging.h"
@@ -2200,6 +2201,7 @@ namespace video {
       if (frame_timestamp) {
         pipeline_perf().record(pipeline_stage_e::ENCODE, std::chrono::steady_clock::now() - submitted);
       }
+      frametrace::mark_encoded(frame_nr);
       if (frame_nr != static_cast<int64_t>(encoded_frame.frame_index)) {
         BOOST_LOG(error) << "VideoToolbox frame index mismatch " << frame_nr << " " << encoded_frame.frame_index;
       }
@@ -2806,11 +2808,14 @@ namespace video {
       std::chrono::steady_clock::time_point taken {};  ///< When an encoder took the frame from the capture queue.
       std::chrono::steady_clock::time_point converted {};  ///< When the encoder converted the captured image.
 
+      std::chrono::steady_clock::time_point arrival {};  ///< When capture delivered the frame.
+
       // Encode at a minimum FPS to avoid image quality issues with static content
       if (!requested_idr_frame || images->peek()) {
         if (auto img = images->pop(max_frametime)) {
           taken = std::chrono::steady_clock::now();
           frame_timestamp = img->frame_timestamp;
+          arrival = img->frame_arrival;
 
           // Only a captured frame carries a capture timestamp; the blank frame encoded when the
           // capture side is quiet is timed from nothing, so no stage is recorded for it.
@@ -2844,6 +2849,10 @@ namespace video {
       // in flight after encoder teardown.
       if (shutdown_event->peek() || !images->running() || (reinit_event.peek() && frame_nr > 1)) {
         break;
+      }
+
+      if (frame_timestamp) {
+        frametrace::begin_frame(frame_nr, arrival, taken, converted);
       }
 
       if (encode(frame_nr++, *session, packets, channel_data, frame_timestamp)) {

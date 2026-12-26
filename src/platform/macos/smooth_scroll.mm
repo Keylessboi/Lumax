@@ -3,6 +3,7 @@
  * @brief High-resolution pixel scrolling using immediate native macOS events.
  */
 
+#include "console_session.h"
 #include "src/platform/macos/smooth_scroll.h"
 
 #include "src/logging.h"
@@ -231,7 +232,7 @@ namespace platf::macos {
       CGEventSetIntegerValueField(event, kCGScrollWheelEventIsContinuous, 1);
       CGEventSetDoubleValueField(event, kCGScrollWheelEventFixedPtDeltaAxis1, delta_y / PIXELS_PER_LINE);
       CGEventSetDoubleValueField(event, kCGScrollWheelEventFixedPtDeltaAxis2, delta_x / PIXELS_PER_LINE);
-      CGEventPost(kCGHIDEventTap, event);
+      CGEventPost(lumax_event_tap(), event);
       CFRelease(event);
       if (scroll_diagnostics_enabled) {
         const auto post_duration_us = static_cast<uint64_t>(
@@ -722,7 +723,7 @@ namespace platf::macos {
     CGEventSetIntegerValueField(event, gesture_subtype, subtype);
     CGEventSetIntegerValueField(event, gesture_phase, static_cast<int>(phase));
     CGEventSetDoubleValueField(event, value_field, amount);
-    CGEventPost(kCGHIDEventTap, event);
+    CGEventPost(lumax_event_tap(), event);
     CFRelease(event);
     return true;
   }

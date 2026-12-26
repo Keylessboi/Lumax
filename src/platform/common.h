@@ -721,6 +721,7 @@ namespace platf {
     std::int32_t row_pitch {};  ///< Bytes between consecutive image rows.
 
     std::optional<std::chrono::steady_clock::time_point> frame_timestamp;  ///< Capture timestamp associated with the frame.
+    std::chrono::steady_clock::time_point frame_arrival {};  ///< When the capture callback delivered the frame.
 
     /**
      * @brief Destroy the image.

@@ -52,7 +52,7 @@ endif()
 
 set(PROJECT_LICENSE "GPL-3.0-only")
 
-set(PROJECT_FQDN "cc.saxcave.lumax")
+set(PROJECT_FQDN "cc.keylessboi.lumax")
 
 set(PROJECT_BRIEF_DESCRIPTION "GameStream host for Moonlight")  # must be <= 35 characters
 

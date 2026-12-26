@@ -4,6 +4,9 @@
  */
 
 // standard includes
+#ifdef __APPLE__
+  #include "platform/macos/console_session.h"
+#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -334,7 +337,7 @@ namespace platf::virtualhid {
         return;
       }
       CGEventSetIntegerValueField(event, kCGMouseEventButtonNumber, button_number);
-      CGEventPost(kCGHIDEventTap, event);
+      CGEventPost(lumax_event_tap(), event);
       CFRelease(event);
     }
 #endif

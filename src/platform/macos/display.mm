@@ -149,6 +149,7 @@ namespace platf {
                          (int) CVPixelBufferGetBytesPerRow(new_pixel_buffer->buf);
       img->pixel_pitch = img->row_pitch / img->width;
       img->frame_timestamp = frame_timestamp_from_pts(sample_buffer);
+      img->frame_arrival = std::chrono::steady_clock::now();
 
       old_data_retainer = nullptr;
       return true;
@@ -334,6 +335,7 @@ namespace platf {
         img_out->row_pitch = (int) CVPixelBufferGetBytesPerRow(new_pixel_buffer->buf);
         img_out->pixel_pitch = img_out->row_pitch / img_out->width;
         img_out->frame_timestamp = frame_timestamp;
+        img_out->frame_arrival = std::chrono::steady_clock::now();
 
         old_data_retainer = nullptr;
 
