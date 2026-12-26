@@ -5,7 +5,7 @@
 
 // standard includes
 #ifdef __APPLE__
-  #include "platform/macos/console_session.h"
+  #include "macos/console_session.h"
 #endif
 #include <algorithm>
 #include <array>

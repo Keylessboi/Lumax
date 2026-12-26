@@ -98,11 +98,6 @@ jobs:
             arch: "arm64"
             build_docs: "OFF"
             brew_cache: "false"
-          - os: "macos-15-intel"
-            name: "macOS-x86_64"
-            arch: "x86_64"
-            build_docs: "OFF"
-            brew_cache: "true"
     steps:
       - name: Install Apple certificate
         uses: apple-actions/import-codesign-certs@288b8ec97b82c66b6f2a6baaf7acc8dfbcbe331c  # v7.2.0
