@@ -479,32 +479,32 @@ TEST(VTEncoder, TriesLowLatencyFirstOnlyForH264OnIntel) {
   EXPECT_FALSE(platf::vt::try_low_latency(kCMVideoCodecType_HEVC, false));
 }
 
-TEST(VTEncoder, AppleSiliconStandardSessionRunsAtTwiceTheStreamRate) {
+TEST(VTEncoder, AppleSiliconStandardSessionRunsAtEightTimesTheStreamRate) {
   const auto rate = platf::vt::rate_control(kCMVideoCodecType_HEVC, true, false, 3840, 2160, 60, 80000);
-  EXPECT_EQ(rate.timescale, 120);
-  EXPECT_EQ(rate.expected_frame_rate, 120);
-  // Twice the bits per session second, so the same bits per real second.
-  EXPECT_EQ(rate.average_bit_rate, 160'000'000);
+  EXPECT_EQ(rate.timescale, 480);
+  EXPECT_EQ(rate.expected_frame_rate, 480);
+  // Eight times the bits per session second, so the same bits per real second.
+  EXPECT_EQ(rate.average_bit_rate, 640'000'000);
   // 1.5 times the session average, in bytes.
-  EXPECT_EQ(rate.data_rate_limit, 30'000'000);
+  EXPECT_EQ(rate.data_rate_limit, 120'000'000);
   EXPECT_EQ(rate.max_frames_in_flight, 2);
 }
 
 TEST(VTEncoder, AppleSiliconStandardSessionScalesWithStreamRate) {
   const auto rate = platf::vt::rate_control(kCMVideoCodecType_HEVC, true, false, 2560, 1440, 120, 150000);
-  EXPECT_EQ(rate.timescale, 240);
-  EXPECT_EQ(rate.expected_frame_rate, 240);
-  EXPECT_EQ(rate.average_bit_rate, 300'000'000);
-  EXPECT_EQ(rate.data_rate_limit, 56'250'000);
+  EXPECT_EQ(rate.timescale, 960);
+  EXPECT_EQ(rate.expected_frame_rate, 960);
+  EXPECT_EQ(rate.average_bit_rate, 1'200'000'000);
+  EXPECT_EQ(rate.data_rate_limit, 225'000'000);
 }
 
 TEST(VTEncoder, AppleSiliconH264SessionKeepsTheLevel52Cap) {
-  // The doubled 4K rate exceeds level 5.2, so the declared rate is capped while the timeline still doubles.
+  // The raised 4K rate exceeds level 5.2, so the declared rate is capped while the timeline is still raised.
   const auto rate = platf::vt::rate_control(kCMVideoCodecType_H264, true, false, 3840, 2160, 60, 80000);
-  EXPECT_EQ(rate.timescale, 120);
+  EXPECT_EQ(rate.timescale, 480);
   EXPECT_EQ(rate.expected_frame_rate, 64);
 
-  // 1440p at 120 doubled to 240 is capped at 144.
+  // 1440p at 120 raised to 960 is capped at 144.
   EXPECT_EQ(platf::vt::rate_control(kCMVideoCodecType_H264, true, false, 2560, 1440, 120, 80000).expected_frame_rate, 144);
 }
 
@@ -530,10 +530,10 @@ TEST(VTEncoder, LowLatencySessionKeepsTheStreamRateOneFrameAtATime) {
 }
 
 TEST(VTEncoder, RateControlHandlesBitratesAboveTheIntRange) {
-  // 2,000,000 kbps doubled is 4e9 bits per second, beyond a 32-bit int.
+  // 2,000,000 kbps eight times over is 1.6e10 bits per second, beyond a 32-bit int.
   const auto rate = platf::vt::rate_control(kCMVideoCodecType_HEVC, true, false, 3840, 2160, 60, 2'000'000);
-  EXPECT_EQ(rate.average_bit_rate, 4'000'000'000LL);
-  EXPECT_EQ(rate.data_rate_limit, 750'000'000LL);
+  EXPECT_EQ(rate.average_bit_rate, 16'000'000'000LL);
+  EXPECT_EQ(rate.data_rate_limit, 3'000'000'000LL);
 }
 
 TEST(VTEncoder, CoderSettingMapsToH264EntropyMode) {

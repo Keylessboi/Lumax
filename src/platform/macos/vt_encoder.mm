@@ -699,7 +699,7 @@ namespace platf::vt {
       return {framerate, expected_frame_rate(codec, width, height, framerate), bits_per_second, bits_per_second / 8, standard_frames_in_flight};
     }
 
-    const int session_rate_multiplier = std::clamp(tuning("LUMAX_VT_RATEMULT", 2), 1, 8);
+    const int session_rate_multiplier = std::clamp(tuning("LUMAX_VT_RATEMULT", 8), 1, 8);
     const int session_rate = framerate * session_rate_multiplier;
     const std::int64_t session_bits_per_second = bits_per_second * session_rate_multiplier;
     return {session_rate, expected_frame_rate(codec, width, height, session_rate), session_bits_per_second, session_bits_per_second * 3 / 2 / 8, standard_frames_in_flight};

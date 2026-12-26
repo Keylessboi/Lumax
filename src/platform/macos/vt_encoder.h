@@ -65,9 +65,10 @@ namespace platf::vt {
    *
    * The standard encoder on Apple silicon chooses its clock from the declared frame rate and
    * resolution. Declared at the stream rate, it runs slow enough that 1440p60 encodes take
-   * 15-50 ms. Declaring twice the stream rate keeps it at full speed, so the session's
-   * timeline runs at twice the stream rate: frame indices are stamped at double rate and the
-   * bitrate is doubled to match, which leaves the real bitrate at the client's request.
+   * 15-50 ms. On an M4, twice the stream rate still left 1080p60 at about 13 ms per frame
+   * against 5.5 ms at eight times, with the same bytes on the wire, so the session's
+   * timeline runs at eight times the stream rate: frame indices are stamped at that rate and the
+   * bitrate is multiplied to match, which leaves the real bitrate at the client's request.
    * `DataRateLimits` at 1.5 times the average, the ratio Apple's live-streaming sample uses,
    * narrows the spread of encode times. Intel and low-latency sessions keep the stream rate.
    *
