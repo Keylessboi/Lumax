@@ -8,6 +8,7 @@
  * output per frame index.
  */
 // standard includes
+#include <cstdlib>
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
@@ -107,6 +108,11 @@ namespace {
 
       set_property(kVTCompressionPropertyKey_RealTime, config::video.vt.vt_realtime ? kCFBooleanTrue : kCFBooleanFalse, "RealTime"sv);
       set_property(kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse, "AllowFrameReordering"sv);
+      // Opt-in for now, so speed against picture quality can be compared without rebuilding.
+      if (const char *speed = std::getenv("LUMAX_VT_SPEED"); speed && *speed == '1') {
+        set_property(kVTCompressionPropertyKey_PrioritizeEncodingSpeedOverQuality, kCFBooleanTrue, "PrioritizeEncodingSpeedOverQuality"sv);
+        BOOST_LOG(info) << "VideoToolbox prioritizes encoding speed over quality"sv;
+      }
       if (codec == kCMVideoCodecType_H264) {
         if (low_latency) {
           // Low-latency H.264 sessions mark pictures as long-term references by default; some
@@ -136,6 +142,7 @@ namespace {
 
       // Honor the host-side bitrate ceiling, matching the avcodec path
       const int bitrate_kbps = config::video.max_bitrate > 0 ? std::min(config.bitrate, config::video.max_bitrate) : config.bitrate;
+      BOOST_LOG(info) << "VideoToolbox session "sv << config.width << "x"sv << config.height << "@"sv << config.framerate << " at "sv << bitrate_kbps << " Kbps"sv;
       const auto rate = platf::vt::rate_control(codec, arm64, low_latency, config.width, config.height, config.framerate, bitrate_kbps);
       timescale = rate.timescale;
       tracker = std::make_unique<platf::vt::frame_tracker_t>(rate.max_frames_in_flight);
